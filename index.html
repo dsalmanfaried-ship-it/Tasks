@@ -67,6 +67,10 @@
         color:var(--txt);padding:14px;font-size:15px;font-family:inherit;outline:none;transition:border-color .2s}
   input::placeholder,textarea::placeholder{color:#5a5a64}
   input:focus,textarea:focus{border-color:#3d3d48}
+  button.mic{background:#15151a;border:1px solid #2a2a33;color:#cfcfd8;border-radius:16px;padding:0 14px;
+    font-size:17px;font-family:inherit;cursor:pointer;transition:.15s}
+  button.mic.rec{background:#ff3b30;border-color:#ff3b30;color:#fff;animation:pulse 1s infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,59,48,.5)}50%{box-shadow:0 0 0 9px rgba(255,59,48,0)}}
   button.add{background:var(--acc);color:#0b0b0d;border:0;border-radius:16px;padding:0 19px;
              font-size:20px;font-weight:700;font-family:inherit;cursor:pointer;transition:transform .12s,opacity .12s}
   button.add:active{transform:scale(.95);opacity:.9}
@@ -138,6 +142,20 @@
     background:#141418;color:#e8e8ee;cursor:pointer}
   .day .sb::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--c,#555);margin-left:5px;vertical-align:middle}
 
+  .subj{border:1px solid var(--line);border-radius:16px;margin-bottom:8px;overflow:hidden;
+    background:linear-gradient(180deg,var(--card2),var(--card))}
+  .subj .hd{display:flex;align-items:center;gap:8px;padding:12px 13px;cursor:pointer;font-size:13px;font-weight:700}
+  .subj .hd .dt{width:8px;height:8px;border-radius:50%;background:var(--c,#666)}
+  .subj .hd .n{flex:1}
+  .subj .hd .ar{color:#6a6a74;font-size:11px;transition:.2s}
+  .subj.open .hd .ar{transform:rotate(90deg)}
+  .subj .bd{display:none;padding:0 11px 11px}
+  .subj.open .bd{display:block}
+  .ch{display:flex;align-items:center;gap:8px;padding:8px 6px;border-top:1px solid #1b1b21;font-size:12px;color:#d4d4dc}
+  .ch .t{flex:1;line-height:1.5}
+  .ch .p{width:26px;height:26px;border-radius:9px;border:1px solid #2f2f39;background:#111116;color:#ffc400;
+    font-size:15px;line-height:1;font-family:inherit;cursor:pointer}
+
   /* tabs */
   nav{position:fixed;left:0;right:0;bottom:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));
     background:rgba(8,8,10,.92);backdrop-filter:blur(14px);border-top:1px solid #1c1c22;display:flex;gap:6px;
@@ -165,6 +183,7 @@
     <ul class="tasks" id="list"></ul>
     <form class="add" id="form" autocomplete="off">
       <input id="input" placeholder="مهمة جديدة" maxlength="120" required>
+      <button class="mic" type="button" id="mic" aria-label="قول">🎤</button>
       <button class="add" type="submit">+</button>
     </form>
     <div class="sug" id="sug"></div>
@@ -215,6 +234,10 @@
     <h2 class="sec"><span>جدولي الأسبوعي</span><b id="todayName"></b></h2>
     <div id="planList"></div>
     <p class="hint">دوس على أي مادة عشان تنزل ك مهمة في يومها.</p>
+
+    <h2 class="sec" style="margin-top:20px"><span>المنهج كامل</span></h2>
+    <div id="currList"></div>
+    <p class="hint">دوس + عشان تضيف الفصل كمهمة.</p>
   </section>
 
   <nav>
@@ -420,8 +443,24 @@
       sugEl.appendChild(b);
     });
   }
-  inputEl.addEventListener('input', updateSug);
+  var lastLen = 0;
+  function autocomplete(){
+    var q = inputEl.value;
+    if(!q || q.length <= lastLen){ lastLen = q.length; return; }
+    var m = null, list = pool();
+    for(var i = 0; i < list.length; i++){
+      if(list[i].length > q.length && list[i].indexOf(q) === 0){ m = list[i]; break; }
+    }
+    lastLen = q.length;
+    if(!m) return;
+    inputEl.value = m;
+    try{ inputEl.setSelectionRange(q.length, m.length); }catch(e){}
+  }
+  inputEl.addEventListener('input', function(){ updateSug(); autocomplete(); });
   inputEl.addEventListener('focus', updateSug);
+  inputEl.addEventListener('keydown', function(ev){
+    if(ev.key === 'Backspace') lastLen = Math.max(0, inputEl.value.length - 1);
+  });
 
   function addTask(text){
     var v = (text || '').trim(); if(!v) return;
@@ -765,6 +804,75 @@
     }
   }
 
+  /* ---------- curriculum ---------- */
+  var CURR = [
+    { s:'فيزيا', c:['التيار الكهربي وقانون أوم وقانونا كيرتشوف','التأثير المغناطيسي وأجهزة القياس','الحث الكهرومغناطيسي','دوائر التيار المتردد','ازدواجية الموجة والجسيم','الأطياف الذرية','الليزر','الإلكترونيات الحديثة'] },
+    { s:'كيميا', c:['العناصر الانتقالية','التحليل الكيميائي','الاتزان الكيميائي','الكيمياء الكهربية','العضوية'] },
+    { s:'أحياء', c:['الدعامة والحركة','التنسيق الهرموني','التكاثر','المناعة','الحمض النووي DNA','الأحماض النووية وتخليق البروتين','الأحياء وعلوم الأرض'] },
+    { s:'عربي', c:['نحو','بلاغة','أدب','قراءة','تعبير'] },
+    { s:'إنجليزي', c:['قواعد','كلمات','قصة الكونت مونت كريستو'] }
+  ];
+  function renderCurr(){
+    var el = document.getElementById('currList');
+    if(!el) return;
+    el.innerHTML = '';
+    CURR.forEach(function(g){
+      var d = document.createElement('div');
+      d.className = 'subj';
+      d.style.setProperty('--c', COLORS[g.s] || '#666');
+      var hd = document.createElement('div'); hd.className = 'hd';
+      var dt = document.createElement('span'); dt.className = 'dt';
+      var n = document.createElement('span'); n.className = 'n'; n.textContent = g.s + ' (' + g.c.length + ')';
+      var ar = document.createElement('span'); ar.className = 'ar'; ar.textContent = '›';
+      hd.appendChild(dt); hd.appendChild(n); hd.appendChild(ar);
+      hd.addEventListener('click', function(){ d.classList.toggle('open'); });
+      var bd = document.createElement('div'); bd.className = 'bd';
+      g.c.forEach(function(ch){
+        var row = document.createElement('div'); row.className = 'ch';
+        var t = document.createElement('span'); t.className = 't'; t.textContent = ch;
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'p'; b.textContent = '+';
+        b.addEventListener('click', function(){
+          addTask(g.s + ': ' + ch);
+          b.textContent = '✓';
+          setTimeout(function(){ b.textContent = '+'; }, 1100);
+        });
+        row.appendChild(t); row.appendChild(b);
+        bd.appendChild(row);
+      });
+      d.appendChild(hd); d.appendChild(bd);
+      el.appendChild(d);
+    });
+  }
+
+  /* ---------- voice input ---------- */
+  var micEl = document.getElementById('mic');
+  var rec = null;
+  function initMic(){
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SR){ micEl.addEventListener('click', function(){ toast('الصوت محتاج متصفح Chrome ونت'); }); return; }
+    rec = new SR();
+    rec.lang = 'ar-EG';
+    rec.interimResults = true;
+    rec.continuous = false;
+    var finalTxt = '';
+    rec.onstart = function(){ micEl.classList.add('rec'); finalTxt = ''; };
+    rec.onresult = function(ev){
+      var txt = '';
+      for(var i = 0; i < ev.results.length; i++){ txt += ev.results[i][0].transcript; }
+      finalTxt = txt;
+      inputEl.value = txt;
+    };
+    rec.onerror = function(){ micEl.classList.remove('rec'); toast('مسمعتش، جرب تاني'); };
+    rec.onend = function(){
+      micEl.classList.remove('rec');
+      if(finalTxt.trim()){ inputEl.value = ''; addTask(finalTxt.trim()); toast('اتضافت: ' + finalTxt.trim()); }
+    };
+    micEl.addEventListener('click', function(){
+      if(micEl.classList.contains('rec')){ rec.stop(); return; }
+      try{ rec.start(); }catch(e){ rec.stop(); }
+    });
+  }
+
   /* ---------- tabs ---------- */
   var views = { tasks: document.getElementById('v-tasks'), timer: document.getElementById('v-timer'),
                 notes: document.getElementById('v-notes'), plan: document.getElementById('v-plan'),
@@ -793,6 +901,8 @@
   renderNotes();
   renderTodayLine();
   renderPlan();
+  renderCurr();
+  initMic();
   renderStats();
   startTick();
   if(tm().running) startTick();
